@@ -1,4 +1,5 @@
 const STORAGE_KEY = "superjump_courses";
+const DISPLAY_KEY = "superjump_display";
 
 const GRAVITY = 0.5;
 const JUMP_FORCE = -10.5;
@@ -61,6 +62,9 @@ const state = {
   editDrag: null,
   editSubMode: null,
   camera: { x: 0, y: 0 },
+  touchKeys: { left: false, right: false, up: false },
+  displayFrame: null,
+  displayResizeDrag: null,
 };
 
 // ── Storage ─────────────────────────────────────────────────────────
@@ -372,9 +376,43 @@ function flash(msg) {
   flashTimer = setTimeout(() => { el.style.display = "none"; }, 2200);
 }
 
+function loadDisplayFrame() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DISPLAY_KEY) || "null");
+    if (saved && saved.wPct > 0 && saved.hPct > 0) return saved;
+  } catch {}
+  return { xPct: 0.025, yPct: 0.08, wPct: 0.95, hPct: 0.72 };
+}
+
+function saveDisplayFrame() {
+  localStorage.setItem(DISPLAY_KEY, JSON.stringify(state.displayFrame));
+}
+
+function applyDisplaySize() {
+  const wrap = document.querySelector(".canvas-wrap");
+  const area = document.querySelector(".game-area");
+  if (!wrap || !area || !state.displayFrame) return;
+  const f = state.displayFrame;
+  const w = area.clientWidth;
+  const h = area.clientHeight;
+  wrap.style.position = "absolute";
+  wrap.style.left = `${f.xPct * w}px`;
+  wrap.style.top = `${f.yPct * h}px`;
+  wrap.style.width = `${f.wPct * w}px`;
+  wrap.style.height = `${f.hPct * h}px`;
+  wrap.style.maxWidth = "none";
+  wrap.style.maxHeight = "none";
+}
+
+function isTouchDevice() {
+  return "ontouchstart" in window || navigator.maxTouchPoints > 0;
+}
+
 function render() {
   closeDropdowns();
+  if (!state.displayFrame) state.displayFrame = loadDisplayFrame();
   if (state.screen === "home") renderHome();
+  else if (state.screen === "screenResize") renderScreenResize();
   else renderGame();
 }
 
@@ -388,9 +426,14 @@ function renderHome() {
         <button class="btn-secondary" id="btn-save">Save</button>
         <button class="btn-secondary" id="btn-load">Load</button>
         <button class="btn-secondary" id="btn-controls">Controls</button>
+        <button class="btn-secondary" id="btn-screen-resize">Screen Resize</button>
       </div>
     </div>`;
 
+  document.getElementById("btn-screen-resize").onclick = () => {
+    state.screen = "screenResize";
+    render();
+  };
   document.getElementById("btn-new").onclick = () => {
     state.screen = "game";
     state.mode = "edit";
@@ -414,6 +457,133 @@ function renderHome() {
   document.getElementById("btn-controls").onclick = () => showControlsModal();
 }
 
+function renderScreenResize() {
+  const f = state.displayFrame;
+  app.innerHTML = `
+    <div class="screen-resize-screen">
+      <div class="screen-resize-header">
+        <h2>Screen Resize</h2>
+        <p>Drag the corner squares so the game display fits your screen.</p>
+      </div>
+      <div class="screen-resize-stage" id="resize-stage">
+        <div class="display-frame" id="display-frame"
+          style="left:${f.xPct * 100}%;top:${f.yPct * 100}%;width:${f.wPct * 100}%;height:${f.hPct * 100}%">
+          <div class="display-frame-inner">
+            <span class="display-frame-label">Game display</span>
+          </div>
+          <div class="frame-handle frame-nw" data-corner="nw"></div>
+          <div class="frame-handle frame-ne" data-corner="ne"></div>
+          <div class="frame-handle frame-sw" data-corner="sw"></div>
+          <div class="frame-handle frame-se" data-corner="se"></div>
+        </div>
+      </div>
+      <div class="screen-resize-actions">
+        <button type="button" class="btn-secondary" id="btn-resize-reset">Reset</button>
+        <button type="button" class="btn-primary" id="btn-resize-done">Done</button>
+      </div>
+    </div>`;
+
+  const stage = document.getElementById("resize-stage");
+  const frame = document.getElementById("display-frame");
+
+  stage.querySelectorAll(".frame-handle").forEach((handle) => {
+    handle.onpointerdown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handle.setPointerCapture(e.pointerId);
+      const rect = stage.getBoundingClientRect();
+      state.displayResizeDrag = {
+        corner: handle.dataset.corner,
+        stageRect: rect,
+        startFrame: { ...state.displayFrame },
+        startX: e.clientX,
+        startY: e.clientY,
+      };
+    };
+    handle.onpointermove = (e) => {
+      if (!state.displayResizeDrag || state.displayResizeDrag.corner !== handle.dataset.corner) return;
+      onDisplayFrameDrag(e);
+    };
+    handle.onpointerup = () => { state.displayResizeDrag = null; };
+  });
+
+  document.getElementById("btn-resize-reset").onclick = () => {
+    state.displayFrame = { xPct: 0.025, yPct: 0.08, wPct: 0.95, hPct: 0.72 };
+    render();
+  };
+  document.getElementById("btn-resize-done").onclick = () => {
+    saveDisplayFrame();
+    state.screen = "home";
+    render();
+    flash("Screen size saved!");
+  };
+}
+
+function onDisplayFrameDrag(e) {
+  const d = state.displayResizeDrag;
+  if (!d) return;
+  const dx = (e.clientX - d.startX) / d.stageRect.width;
+  const dy = (e.clientY - d.startY) / d.stageRect.height;
+  const minW = 0.25, minH = 0.2;
+  const s = d.startFrame;
+  let x = s.xPct, y = s.yPct, w = s.wPct, h = s.hPct;
+
+  if (d.corner === "se") {
+    w = Math.max(minW, s.wPct + dx);
+    h = Math.max(minH, s.hPct + dy);
+  } else if (d.corner === "sw") {
+    w = Math.max(minW, s.wPct - dx);
+    h = Math.max(minH, s.hPct + dy);
+    x = s.xPct + s.wPct - w;
+  } else if (d.corner === "ne") {
+    w = Math.max(minW, s.wPct + dx);
+    h = Math.max(minH, s.hPct - dy);
+    y = s.yPct + s.hPct - h;
+  } else if (d.corner === "nw") {
+    w = Math.max(minW, s.wPct - dx);
+    h = Math.max(minH, s.hPct - dy);
+    x = s.xPct + s.wPct - w;
+    y = s.yPct + s.hPct - h;
+  }
+
+  x = Math.max(0, Math.min(1 - w, x));
+  y = Math.max(0, Math.min(1 - h, y));
+  w = Math.min(1 - x, w);
+  h = Math.min(1 - y, h);
+
+  state.displayFrame = { xPct: x, yPct: y, wPct: w, hPct: h };
+  const frame = document.getElementById("display-frame");
+  if (frame) {
+    frame.style.left = `${x * 100}%`;
+    frame.style.top = `${y * 100}%`;
+    frame.style.width = `${w * 100}%`;
+    frame.style.height = `${h * 100}%`;
+  }
+}
+
+function setupMobileControls() {
+  const bind = (id, key, jumpToo) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = (e) => {
+      e.preventDefault();
+      state.touchKeys[key] = true;
+      if (jumpToo && state.player) state.player.jumpBuffer = 12;
+    };
+    const off = (e) => {
+      e.preventDefault();
+      state.touchKeys[key] = false;
+    };
+    el.onpointerdown = on;
+    el.onpointerup = off;
+    el.onpointerleave = off;
+    el.onpointercancel = off;
+  };
+  bind("dpad-left", "left");
+  bind("dpad-right", "right");
+  bind("dpad-up", "up", true);
+}
+
 function dropdownHtml(id, label, items, activeVal) {
   return `
     <div class="dropdown" id="dd-${id}">
@@ -428,8 +598,9 @@ function dropdownHtml(id, label, items, activeVal) {
 
 function renderGame() {
   const inEdit = state.mode === "edit";
+  const touchClass = !inEdit && isTouchDevice() ? " has-touch-controls" : "";
   app.innerHTML = `
-    <div class="game-screen">
+    <div class="game-screen${touchClass}">
       <div class="top-bar">
         <span class="mode-label ${inEdit ? "mode-edit" : "mode-play"}">${inEdit ? "Edit" : "Play"}</span>
         ${inEdit ? `
@@ -457,6 +628,16 @@ function renderGame() {
           ` : ""}
         </div>
         ${inEdit ? `<button type="button" class="play-btn-tick" id="btn-play" title="Play course">✓</button>` : `
+          <div class="mobile-controls" id="mobile-controls">
+            <div class="dpad">
+              <button type="button" class="dpad-btn dpad-up" id="dpad-up" aria-label="Jump">▲</button>
+              <div class="dpad-row">
+                <button type="button" class="dpad-btn dpad-left" id="dpad-left" aria-label="Move left">◀</button>
+                <button type="button" class="dpad-btn dpad-center" disabled></button>
+                <button type="button" class="dpad-btn dpad-right" id="dpad-right" aria-label="Move right">▶</button>
+              </div>
+            </div>
+          </div>
           <button type="button" class="play-btn-jump" id="btn-jump">JUMP</button>
           <button type="button" class="btn-edit-floating" id="btn-back-edit">✎ Build</button>
         `}
@@ -466,6 +647,8 @@ function renderGame() {
 
   canvasEl = document.getElementById("canvas");
   setupCanvas(canvasEl);
+  requestAnimationFrame(() => applyDisplaySize());
+  window.onresize = applyDisplaySize;
 
   document.getElementById("course-name").onchange = (e) => {
     state.courseName = e.target.value.trim() || "Untitled Course";
@@ -492,6 +675,7 @@ function renderGame() {
     document.getElementById("btn-play").onclick = () => enterPlayMode();
     document.getElementById("btn-edit-tools").onclick = () => showEditToolsModal();
   } else {
+    setupMobileControls();
     const jumpBtn = document.getElementById("btn-jump");
     jumpBtn.onpointerdown = (e) => {
       e.preventDefault();
@@ -1029,9 +1213,9 @@ function updatePlayer() {
     return;
   }
 
-  const left = state.keys["ArrowLeft"] || state.keys["KeyA"];
-  const right = state.keys["ArrowRight"] || state.keys["KeyD"];
-  const jumpInput = state.keys["ArrowUp"] || state.keys["KeyW"] || state.keys["Space"] || state.jumpPressed;
+  const left = state.keys["ArrowLeft"] || state.keys["KeyA"] || state.touchKeys.left;
+  const right = state.keys["ArrowRight"] || state.keys["KeyD"] || state.touchKeys.right;
+  const jumpInput = state.keys["ArrowUp"] || state.keys["KeyW"] || state.keys["Space"] || state.jumpPressed || state.touchKeys.up;
 
   if (jumpInput) p.jumpBuffer = 10;
   if (p.jumpBuffer > 0) p.jumpBuffer--;

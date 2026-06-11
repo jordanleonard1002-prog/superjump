@@ -10,6 +10,8 @@ body {
   font-family: "Segoe UI", system-ui, sans-serif;
   min-height: 100vh;
   overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
@@ -288,28 +290,23 @@ body {
 
 .game-area {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   position: relative;
   min-height: 0;
   margin-top: 0.5rem;
+  overflow: hidden;
 }
 
 .canvas-wrap {
-  position: relative;
   border: 2px solid #2e2e48;
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
-  max-width: 100%;
-  max-height: calc(100vh - 120px);
 }
 
 .canvas-wrap canvas {
   width: 100%;
-  height: auto;
-  max-height: calc(100vh - 120px);
+  height: 100%;
+  display: block;
 }
 
 canvas {
@@ -397,6 +394,163 @@ canvas {
 }
 
 .play-btn-jump:active { transform: scale(0.95); }
+
+.mobile-controls {
+  display: none;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.has-touch-controls .mobile-controls {
+  display: block;
+}
+
+.dpad {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dpad-row {
+  display: flex;
+  gap: 4px;
+}
+
+.dpad-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(26, 26, 46, 0.85);
+  color: #e8e8f0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.dpad-btn:active {
+  background: rgba(99, 102, 241, 0.7);
+  transform: scale(0.95);
+}
+
+.dpad-center {
+  width: 52px;
+  height: 52px;
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.has-touch-controls .play-btn-jump {
+  bottom: 16px;
+  right: 16px;
+  width: 68px;
+  height: 68px;
+}
+
+.has-touch-controls .btn-edit-floating {
+  bottom: 100px;
+  left: 16px;
+}
+
+.screen-resize-screen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  background: #0f0f1a;
+}
+
+.screen-resize-header {
+  text-align: center;
+  margin-bottom: 0.75rem;
+}
+
+.screen-resize-header h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.screen-resize-header p {
+  color: #8888aa;
+  font-size: 0.9rem;
+}
+
+.screen-resize-stage {
+  flex: 1;
+  position: relative;
+  background: #12121f;
+  border: 2px dashed #2e2e48;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.display-frame {
+  position: absolute;
+  border: 3px solid #6366f1;
+  border-radius: 8px;
+  background: rgba(99, 102, 241, 0.12);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  min-width: 120px;
+  min-height: 90px;
+}
+
+.display-frame-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.display-frame-label {
+  color: #a5b4fc;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.frame-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  background: #ffffff;
+  border: 2px solid #6366f1;
+  border-radius: 3px;
+  touch-action: none;
+  z-index: 2;
+}
+
+.frame-nw { top: -9px; left: -9px; cursor: nwse-resize; }
+.frame-ne { top: -9px; right: -9px; cursor: nesw-resize; }
+.frame-sw { bottom: -9px; left: -9px; cursor: nesw-resize; }
+.frame-se { bottom: -9px; right: -9px; cursor: nwse-resize; }
+
+.screen-resize-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.screen-resize-actions button {
+  padding: 0.75rem 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border-radius: 12px;
+  cursor: pointer;
+}
 
 .btn-edit-floating {
   position: absolute;
